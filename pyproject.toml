@@ -1,38 +1,51 @@
-[build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "lambda-auth"
-version = "0.1.0"
+version = "0.2.0"
 description = "Autenticação de clientes por CPF para o sistema de oficina"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = [
-    "boto3>=1.35,<2",
-    "botocore>=1.35,<2",
-    "cryptography>=42,<47",
-    "psycopg[binary]>=3.2,<4",
-]
+# boto3 e urllib3 vem do runtime da Lambda; ficam so no grupo dev.
+dependencies = ["cryptography>=46"]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
-    "pytest>=8.3,<10",
-    "pytest-cov>=6,<8",
-    "ruff>=0.11,<1",
+    "bandit>=1.8",
+    "boto3>=1.35",
+    "pip-audit>=2.9",
+    "poethepoet>=0.31",
+    "pytest>=8.3",
+    "pytest-cov>=6",
+    "ruff>=0.11",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.poe.tasks]
+lint = "ruff check ."
+format-check = "ruff format --check ."
+format = "ruff format ."
+test = "pytest"
+check = ["lint", "format-check", "security", "test"]
+
+[tool.poe.tasks.security]
+help = "Analise estatica (Bandit) e vulnerabilidades nas dependencias (pip-audit)"
+sequence = [{ cmd = "bandit -q -r src" }, { cmd = "pip-audit --skip-editable" }]
+
+[tool.poe.tasks.package]
+help = "Monta build/lambda com o codigo e as dependencias para o runtime da Lambda (x86_64)"
+sequence = [
+    # Mesmas versoes e hashes do uv.lock que passaram nos testes e no pip-audit.
+    { cmd = "uv export -q --locked --no-dev --no-emit-project -o build/requirements.txt" },
+    { cmd = "uv pip install --target build/lambda --python-version 3.12 --python-platform x86_64-manylinux_2_28 --only-binary :all: --require-hashes -r build/requirements.txt" },
+    { cmd = "uv pip install --target build/lambda --no-deps ." },
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
-addopts = ["-ra"]
-
-[tool.coverage.run]
-branch = true
-source = ["lambda_auth"]
+pythonpath = ["."]
+addopts = "--cov=lambda_auth --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80"
 
 [tool.ruff]
 line-length = 100
@@ -41,4 +54,3 @@ src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
-
