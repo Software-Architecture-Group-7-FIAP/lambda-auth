@@ -22,15 +22,15 @@ jobs:
         with:
           enable-cache: true
       - name: Install dependencies
-        run: uv sync --locked
+        run: uv sync --locked --no-build
       - name: Lint
-        run: uv run poe lint
+        run: uv run --locked --no-build poe lint
       - name: Format check
-        run: uv run poe format-check
+        run: uv run --locked --no-build poe format-check
       - name: Security scan (Bandit and pip-audit)
-        run: uv run poe security
+        run: uv run --locked --no-build poe security
       - name: Tests with coverage gate (80%)
-        run: uv run poe test
+        run: uv run --locked --no-build poe test
       - name: Upload coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -38,7 +38,7 @@ jobs:
           path: coverage.xml
       - name: Build Lambda package
         run: |
-          uv run poe package
+          uv run --locked --no-build poe package
           cd build/lambda && zip -q -r ../../lambda-auth.zip .
       - name: Upload Lambda package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
