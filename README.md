@@ -1,8 +1,12 @@
 # lambda-auth
 
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Software-Architecture-Group-7-FIAP_lambda-auth&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Software-Architecture-Group-7-FIAP_lambda-auth) [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Software-Architecture-Group-7-FIAP_lambda-auth&metric=coverage)](https://sonarcloud.io/summary/overall?id=Software-Architecture-Group-7-FIAP_lambda-auth)
+
 Function serverless de autenticação do cliente da oficina: recebe um CPF, confere no `os-service` se o cliente está ativo e emite um JWT de 15 minutos. Evolução da função da Fase 3 (código original na tag `fase-3`).
 
 Tecnologias: Python 3.12, AWS Lambda, KMS (RS256), API Gateway HTTP API, Terraform.
+
+Visão geral do sistema: [arquitetura da Fase 4](https://github.com/Software-Architecture-Group-7-FIAP/.github/blob/main/docs/arquitetura.md).
 
 ## Fluxo
 
@@ -53,7 +57,7 @@ uv run poe package   # monta build/lambda para o runtime da Lambda
 uv run python -m lambda_auth.local < examples/events/health-v2.json
 ```
 
-Os testes usam fakes e não chamam a AWS. As variáveis de ambiente estão em `.env.example`.
+Os testes usam fakes e não chamam a AWS. A CI envia a cobertura ao Sonar: [relatório](https://sonarcloud.io/component_measures?id=Software-Architecture-Group-7-FIAP_lambda-auth&metric=coverage). As variáveis de ambiente estão em `.env.example`.
 
 ## Deploy
 
