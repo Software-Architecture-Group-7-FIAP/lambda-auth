@@ -35,7 +35,12 @@ sequence = [{ cmd = "bandit -q -r src" }, { cmd = "pip-audit --skip-editable" }]
 
 [tool.poe.tasks.package]
 help = "Monta build/lambda com o codigo e as dependencias para o runtime da Lambda (x86_64)"
-cmd = "uv pip install --target build/lambda --python-version 3.12 --python-platform x86_64-manylinux_2_28 --only-binary cryptography --only-binary cffi ."
+sequence = [
+    # Mesmas versoes e hashes do uv.lock que passaram nos testes e no pip-audit.
+    { cmd = "uv export -q --locked --no-dev --no-emit-project -o build/requirements.txt" },
+    { cmd = "uv pip install --target build/lambda --python-version 3.12 --python-platform x86_64-manylinux_2_28 --only-binary :all: --require-hashes -r build/requirements.txt" },
+    { cmd = "uv pip install --target build/lambda --no-deps ." },
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
