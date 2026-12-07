@@ -11,11 +11,12 @@ from lambda_auth.application.ports.application import Application
 
 
 class ApiGatewayAdapter:
-    def __init__(self, application: Application) -> None:
+    def __init__(self, application: Application, path_prefix: str = "") -> None:
         self._application = application
+        self._path_prefix = path_prefix
 
     def handle(self, event: object) -> dict[str, object]:
-        request = _request_from_event(event)
+        request = _request_from_event(event, self._path_prefix)
         response = (
             self._application.execute(request)
             if request is not None
@@ -24,7 +25,7 @@ class ApiGatewayAdapter:
         return _to_api_gateway_response(response)
 
 
-def _request_from_event(event: object) -> HttpRequest | None:
+def _request_from_event(event: object, path_prefix: str) -> HttpRequest | None:
     if not isinstance(event, Mapping):
         return None
 
@@ -48,25 +49,13 @@ def _request_from_event(event: object) -> HttpRequest | None:
     if not isinstance(path, str) or not path.startswith("/"):
         return None
 
+    if path_prefix and path.startswith(f"{path_prefix}/"):
+        path = path.removeprefix(path_prefix)
+
     body = _body_from_event(event)
     if body is None:
         return None
-    return HttpRequest(method.strip().upper(), path, body, _origin_from_event(event))
-
-
-def _origin_from_event(event: Mapping[str, object]) -> str | None:
-    headers = event.get("headers")
-    if not isinstance(headers, Mapping):
-        return None
-
-    origin_values = [
-        value
-        for name, value in headers.items()
-        if isinstance(name, str) and name.lower() == "origin"
-    ]
-    if len(origin_values) != 1 or not isinstance(origin_values[0], str):
-        return None
-    return origin_values[0]
+    return HttpRequest(method.strip().upper(), path, body)
 
 
 def _body_from_event(event: Mapping[str, object]) -> Mapping[str, object] | None:
