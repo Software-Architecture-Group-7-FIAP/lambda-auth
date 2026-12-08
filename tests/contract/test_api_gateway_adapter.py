@@ -78,3 +78,16 @@ def test_adapter_rejects_malformed_events_without_calling_application(
     assert result["statusCode"] == 400
     assert json.loads(result["body"]) == {"error": "invalid_request"}
     assert application.request is None
+
+
+@pytest.mark.parametrize(
+    ("raw_path", "expected"),
+    [("/hml/health", "/health"), ("/health", "/health"), ("/hmlx/health", "/hmlx/health")],
+)
+def test_adapter_removes_the_environment_prefix(raw_path: str, expected: str) -> None:
+    application = FakeApplication()
+    event = {"rawPath": raw_path, "requestContext": {"http": {"method": "GET"}}}
+
+    ApiGatewayAdapter(application, path_prefix="/hml").handle(event)
+
+    assert application.request == HttpRequest(method="GET", path=expected)
