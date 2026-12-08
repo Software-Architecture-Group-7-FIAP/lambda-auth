@@ -44,7 +44,7 @@ Base: URL do API Gateway + `/hml` ou `/prod`.
 
 - **Consulta por API, não por banco.** Na Fase 3 a função lia a tabela de clientes. Cada banco agora pertence a um serviço, então ela chama a API interna do `os-service`. A chamada é síncrona: um cliente recém-cadastrado já consegue entrar. Em troca, o login depende do `os-service` no ar.
 - **Queda não vira "CPF inválido".** Só o 404 da própria aplicação significa "sem cadastro". Qualquer outra resposta inesperada é 503.
-- **Fora da VPC.** Dentro dela, SSM e KMS exigiriam NAT ou VPC endpoints pagos. O trecho até a EC2 é HTTP, como o do API Gateway, porque a plataforma não tem domínio próprio nem certificado.
+- **Fora da VPC.** Dentro dela, SSM e KMS exigiriam NAT ou VPC endpoints pagos. O trecho até a EC2 é HTTP, como o do API Gateway, porque o certificado fica na borda, não no nó.
 - **O `os-service` valida o token de novo.** A EC2 também responde direto no IP público, sem passar pelo gateway.
 - **Login só com CPF** é requisito do desafio. Por isso o token só dá acesso de leitura ao andamento das OS, sem link de aprovação de orçamento, e a rota tem limite de requisições.
 
