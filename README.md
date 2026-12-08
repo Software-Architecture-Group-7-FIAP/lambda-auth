@@ -80,7 +80,7 @@ Os testes usam fakes e não chamam a AWS. A CI envia a cobertura ao Sonar: [rela
 ## Deploy
 
 - **Infraestrutura:** `infra/terraform`. O merge em `develop` que muda o Terraform roda o `plan`, espera aprovação no environment `infra` e aplica aquele plano. Cria a função, a chave KMS e a role de deploy de cada ambiente. Depende de `/auto-shop/platform/*` (`k8s-infra`) e do token interno do `os-service`.
-- **Código:** a CI publica em hml no push da `develop` e em prod no push da `main`.
+- **Código:** a CI publica em hml no push da `develop` e em prod no push da `main`. A `main` só aceita PR vindo da `develop` (check `from develop`), com 1 aprovação.
 - **Rotas e authorizer:** no `k8s-infra` (`terraform/platform/gateway.tf` e `gateway-routes.tf`).
 - **Ligar prod:** o authorizer consulta a função ao ser criado. Por isso, primeiro o código vai para prod (push na `main`) e depois `prod` entra em `customer_auth_environments`, no `k8s-infra`. Até lá a rota de prod não existe.
 - **Ordem:** se um PR muda Terraform e código, o deploy não espera a aprovação do `apply`. Na primeira criação, aplique antes.
