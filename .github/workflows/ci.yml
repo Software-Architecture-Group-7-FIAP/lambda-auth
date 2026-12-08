@@ -46,6 +46,8 @@ jobs:
           name: lambda-package
           path: lambda-auth.zip
 
+  # "preparation only" = valida sem credencial da AWS. O nome e o do check obrigatorio das branches.
+  # O plan e o apply ficam em infra.yml; o deploy do codigo, no job deploy.
   terraform-static-validation:
     name: Terraform static validation (preparation only)
     runs-on: ubuntu-latest
@@ -67,7 +69,7 @@ jobs:
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          terraform_version: "1.14.6"
+          terraform_version: "1.15.8"
           terraform_wrapper: false
 
       - name: Check Terraform formatting
