@@ -61,6 +61,6 @@ Os testes usam fakes e não chamam a AWS. A CI envia a cobertura ao Sonar: [rela
 
 ## Deploy
 
-- **Infraestrutura:** `infra/terraform`, aplicado pelo CloudShell. Cria a função, a chave KMS e a role de deploy de cada ambiente. Depende de `/auto-shop/platform/*` (`k8s-infra`) e do token interno do `os-service`.
+- **Infraestrutura:** `infra/terraform`. O merge em `develop` que muda o Terraform roda o `plan`, espera aprovação no environment `infra` e aplica aquele plano. Cria a função, a chave KMS e a role de deploy de cada ambiente. Depende de `/auto-shop/platform/*` (`k8s-infra`) e do token interno do `os-service`.
 - **Código:** a CI publica em hml no push da `develop` e em prod no push da `main`.
 - **Rotas e authorizer:** no `k8s-infra` (`terraform/platform/gateway.tf`).
