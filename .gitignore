@@ -11,3 +11,5 @@ dist/
 .env
 .env.*
 !.env.example
+coverage.xml
+lambda-auth.zip

@@ -39,7 +39,8 @@ class FakeTokenSigner:
 def _settings() -> Settings:
     return Settings(
         log_level="WARNING",
-        database_url="postgresql://localhost/auto_shop",
+        os_service_url="http://os.test",
+        internal_token_parameter="/app/token",
         jwt_issuer="https://auth.example.invalid",
         jwt_audience="auto-shop-api",
         jwt_ttl_seconds=900,

@@ -1,5 +1,6 @@
 """Caso de uso para autenticar clientes e emitir credenciais temporárias."""
 
+import logging
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from types import MappingProxyType
@@ -10,6 +11,8 @@ from lambda_auth.application.http import HttpResponse
 from lambda_auth.application.ports.customer_repository import CustomerRepository
 from lambda_auth.application.ports.token_signer import TokenSigner
 from lambda_auth.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 
 class AuthenticateCustomer:
@@ -38,6 +41,7 @@ class AuthenticateCustomer:
         try:
             customer_id = self._customer_repository.find_active_customer_id_by_cpf(cpf)
         except Exception:
+            logger.exception("Falha ao consultar o cliente no os-service")
             return _service_unavailable()
 
         if customer_id is None:
@@ -60,6 +64,7 @@ class AuthenticateCustomer:
         try:
             access_token = self._token_signer.issue(claims)
         except Exception:
+            logger.exception("Falha ao assinar o token")
             return _service_unavailable()
 
         return HttpResponse(
@@ -67,7 +72,7 @@ class AuthenticateCustomer:
             MappingProxyType(
                 {
                     "access_token": access_token,
-                    "token_type": "Bearer",
+                    "token_type": "Bearer",  # nosec B105 - tipo do token, nao segredo
                     "expires_in": self._settings.jwt_ttl_seconds,
                 }
             ),

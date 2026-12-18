@@ -59,7 +59,8 @@ def _adapter(
 ) -> ApiGatewayAdapter:
     settings = Settings(
         log_level="WARNING",
-        database_url="postgresql://localhost/auto_shop",
+        os_service_url="http://os.test",
+        internal_token_parameter="/app/token",
         jwt_issuer="https://auth.example.invalid",
         jwt_audience="auto-shop-api",
         jwt_ttl_seconds=900,
@@ -74,7 +75,7 @@ def _adapter(
         clock=lambda: 1_800_000_000,
         token_id_factory=lambda: "token-id",
     )
-    return ApiGatewayAdapter(HttpApplication(use_case, signer))
+    return ApiGatewayAdapter(HttpApplication(use_case, signer, settings.jwt_issuer))
 
 
 def test_api_gateway_contract_authenticates_customer_without_echoing_cpf() -> None:
@@ -229,6 +230,27 @@ def test_jwks_endpoint_returns_public_keys_with_cache_headers() -> None:
     assert json.loads(result["body"]) == {"keys": [{"kty": "RSA", "kid": "test-key"}]}
 
 
+def test_discovery_document_matches_the_issuer_without_calling_kms() -> None:
+    signer = FakeTokenSigner(jwks_error=RuntimeError("unused"))
+    result = _adapter(FakeCustomerRepository(), signer).handle(
+        {"httpMethod": "GET", "path": "/.well-known/openid-configuration"}
+    )
+
+    body = json.loads(result["body"])
+    assert result["statusCode"] == 200
+    assert body["issuer"] == "https://auth.example.invalid"
+    assert body["jwks_uri"] == "https://auth.example.invalid/.well-known/jwks.json"
+
+
+@pytest.mark.parametrize("path", ["/.well-known/jwks.json", "/.well-known/openid-configuration"])
+def test_public_documents_are_read_only(path: str) -> None:
+    result = _adapter(FakeCustomerRepository(), FakeTokenSigner()).handle(
+        {"httpMethod": "POST", "path": path}
+    )
+
+    assert result["statusCode"] == 405
+
+
 def test_jwks_dependency_failure_returns_generic_service_unavailable() -> None:
     internal_message = "kms public key unavailable"
     result = _adapter(
@@ -247,6 +269,7 @@ def test_http_application_rejects_wrong_auth_method() -> None:
     application = HttpApplication(
         AuthenticateCustomer(repository, signer, Settings(log_level="WARNING")),
         signer,
+        "https://auth.example.invalid",
     )
 
     response = application.execute(HttpRequest(method="GET", path="/auth/customer/token"))

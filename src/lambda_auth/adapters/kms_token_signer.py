@@ -5,6 +5,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
+import boto3
 from botocore.config import Config
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -24,18 +25,12 @@ class KmsTokenSigner:
         jwt_kid: str,
         region: str,
         kms_client: Any | None = None,
-        *,
-        additional_public_keys: tuple[tuple[str, str], ...] = (),
     ) -> None:
         self._kms_key_id = kms_key_id
         self._jwt_kid = jwt_kid
         self._region = region
         self._kms_client = kms_client
-        self._public_keys = (
-            (self._jwt_kid, self._kms_key_id),
-            *tuple(sorted(additional_public_keys, key=lambda key: key[0])),
-        )
-        self._public_jwks: dict[tuple[str, str], dict[str, str]] = {}
+        self._public_jwk: dict[str, str] | None = None
 
     def issue(self, claims: Mapping[str, object]) -> str:
         self._ensure_configured()
@@ -56,16 +51,12 @@ class KmsTokenSigner:
 
     def get_jwks(self) -> Mapping[str, object]:
         self._ensure_configured()
-        keys = [self._public_jwk(kid, kms_key_id) for kid, kms_key_id in self._public_keys]
-        return {"keys": [key.copy() for key in keys]}
+        if self._public_jwk is None:
+            self._public_jwk = self._load_public_jwk()
+        return {"keys": [self._public_jwk.copy()]}
 
-    def _public_jwk(self, kid: str, kms_key_id: str) -> dict[str, str]:
-        cache_key = (kid, kms_key_id)
-        cached = self._public_jwks.get(cache_key)
-        if cached is not None:
-            return cached
-
-        result = self._client().get_public_key(KeyId=kms_key_id)
+    def _load_public_jwk(self) -> dict[str, str]:
+        result = self._client().get_public_key(KeyId=self._kms_key_id)
         der_public_key = result.get("PublicKey")
         if not isinstance(der_public_key, bytes):
             raise RuntimeError("KMS did not return a public key")
@@ -75,11 +66,11 @@ class KmsTokenSigner:
             raise RuntimeError("KMS key must be an RSA public key")
 
         public_numbers = public_key.public_numbers()
-        jwk = {
+        return {
             "kty": "RSA",
             "use": "sig",
             "alg": "RS256",
-            "kid": kid,
+            "kid": self._jwt_kid,
             "n": _base64url(
                 public_numbers.n.to_bytes((public_numbers.n.bit_length() + 7) // 8, "big")
             ),
@@ -87,8 +78,6 @@ class KmsTokenSigner:
                 public_numbers.e.to_bytes((public_numbers.e.bit_length() + 7) // 8, "big")
             ),
         }
-        self._public_jwks[cache_key] = jwk
-        return jwk
 
     def _ensure_configured(self) -> None:
         if not self._kms_key_id or not self._jwt_kid or not self._region:
@@ -96,14 +85,12 @@ class KmsTokenSigner:
 
     def _client(self) -> Any:
         if self._kms_client is None:
-            import boto3
-
-            self._kms_client = boto3.client(
-                "kms",
-                region_name=self._region,
-                config=_AWS_CLIENT_CONFIG,
-            )
+            self._kms_client = create_kms_client(self._region)
         return self._kms_client
+
+
+def create_kms_client(region: str) -> Any:
+    return boto3.client("kms", region_name=region, config=_AWS_CLIENT_CONFIG)
 
 
 def _json_bytes(value: Mapping[str, object]) -> bytes:
